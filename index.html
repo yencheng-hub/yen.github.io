@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Doctor Roster Generator</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Lucide icons - Corrected URL (removed -react) -->
+    <script src="https://unpkg.com/lucide@0.395.0/dist/umd/lucide.min.js"></script>
+    <style>
+        /* Use Inter font */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom scrollbar for roster table */
+        .roster-container::-webkit-scrollbar {
+            width: 6px;
+            height: 8px;
+        }
+        .roster-container::-webkit-scrollbar-thumb {
+            background-color: #94a3b8;
+            border-radius: 10px;
+        }
+        .roster-container::-webkit-scrollbar-track {
+            background-color: #e2e8f0;
+            border-radius: 10px;
+        }
+        /* Style for unassigned shifts */
+        .unassigned {
+            background-color: #fecaca;
+            color: #b91c1c;
+            font-weight: bold;
+            padding: 2px 4px;
+            border-radius: 4px;
+            display: inline-block;
+            line-height: 1.2;
+        }
+        /* Style for weekend headers */
+        .weekend-header {
+            background-color: #f3f4f6;
+            color: #1f2937;
+            font-weight: 600;
+        }
+        /* Style for public holiday headers */
+        .holiday-header {
+            background-color: #dbeafe;
+            color: #1d4ed8;
+            font-weight: 600;
+        }
+
+
+        /* --- PRINT STYLES --- */
+        @media print {
+            /* Hide non-print elements */
+            header,
+            aside,
+            .print-button {
+                display: none !important;
+            }
+
+
+            /* Reset body for print */
+            body {
+                padding: 0;
+                margin: 0;
+                background-color: #ffffff;
+            }
+
+
+            /* Expand main content */
+            main {
+                width: 100% !important;
+                padding: 0;
+                margin: 0;
+            }
+
+
+            /* Remove shadows and borders for print */
+            .bg-white,
+            .roster-container,
+            .stats-container {
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0;
+                margin: 0;
+            }
+           
+            /* Ensure all text is black for printing */
+            * {
+                color: #000000 !important;
+            }
+
+
+            /* Prevent roster from scrolling, make it expand */
+            .roster-container {
+                overflow-x: visible !important;
+            }
+           
+            /* Add page break before summary */
+            .roster-summary-section {
+                margin-top: 2rem;
+                page-break-before: always;
+            }
+
+
+            /* Try to keep tables from splitting mid-row */
+            tr, th, td {
+                page-break-inside: avoid !important;
+            }
+           
+            /* Make sticky headers static for print */
+            .sticky {
+                position: static !important;
+            }
+           
+            h2 {
+                margin-bottom: 1rem;
+            }
+
+
+            /* Style for unassigned shifts (make it obvious on B&W) */
+            .unassigned {
+                background-color: #dddddd !important;
+                font-weight: bold;
+                padding: 2px 4px;
+                border-radius: 4px;
+                display: inline-block;
+                line-height: 1.2;
+            }
+            /* Style for weekend/holiday headers */
+            .weekend-header, .bg-gray-50 {
+                background-color: #eeeeee !important;
+            }
+            .holiday-header, .bg-blue-50 {
+                background-color: #dddddd !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 p-4 md:p-8 min-h-screen">
+    <div class="max-w-7xl mx-auto">
+        <!-- Header -->
+        <header class="mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-blue-700">Doctor Roster Generator</h1>
+            <p class="text-lg text-gray-600 mt-1">Design by Doctors for equitable Roster.</p>
+        </header>
+
+
+        <!-- Main Content: Inputs and Roster -->
+        <div class="flex flex-col lg:flex-row gap-8">
+
+
+            <!-- Left Column: Inputs & Controls -->
+            <aside class="lg:w-1/3 bg-white p-6 rounded-lg shadow-lg">
+                <h2 class="text-2xl font-semibold mb-4 border-b pb-2 text-gray-700">Controls</h2>
+               
+                <!-- Section 1: Roster Settings -->
+                <section class="mb-6">
+                    <h3 class="text-lg font-medium text-blue-600 mb-3">1. Roster Settings</h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label for="start-day" class="block text-sm font-medium text-gray-700 mb-1">Month Starts On</label>
+                            <select id="start-day" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                                <option value="0">Monday</option>
+                                <option value="1">Tuesday</option>
+                                <option value="2">Wednesday</option>
+                                <option value="3">Thursday</option>
+                                <option value="4">Friday</option>
+                                <option value="5">Saturday</option>
+                                <option value="6">Sunday</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="total-days" class="block text-sm font-medium text-gray-700 mb-1">Total Days</label>
+                            <input type="number" id="total-days" value="30" min="28" max="31" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+                        <div class="col-span-2">
+                            <label for="num-doctors-per-day" class="block text-sm font-medium text-gray-700 mb-1">Doctors per Call (per day)</label>
+                            <input type="number" id="num-doctors-per-day" value="1" min="1" max="5" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+                        <div class="col-span-2">
+                            <label for="public-holidays" class="block text-sm font-medium text-gray-700 mb-1">Public Holidays</label>
+                            <input type="text" id="public-holidays" placeholder="e.g., 1, 15, 25" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                            <p class="text-xs text-gray-500 mt-1">Comma-separated days.</p>
+                        </div>
+                    </div>
+                </section>
+               
+                <!-- Section 2: Add Doctor -->
+                <section class="mb-6">
+                    <h3 class="text-lg font-medium text-blue-600 mb-3">2. Add Doctor</h3>
+                    <form id="add-doctor-form" class="space-y-4">
+                        <div>
+                            <label for="doc-name-select" class="block text-sm font-medium text-gray-700 mb-1">Doctor Name</label>
+                            <select id="doc-name-select" required class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                                <!-- Options will be populated by JS -->
+                                <option value="" disabled selected>Loading doctors...</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="doc-days-off" class="block text-sm font-medium text-gray-700 mb-1">Days Off</label>
+                            <input type="text" id="doc-days-off" placeholder="e.g., 5, 12, 20" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label for="doc-course-dates" class="block text-sm font-medium text-gray-700 mb-1">Course Dates</label>
+                            <input type="text" id="doc-course-dates" placeholder="e.g., 3, 4, 18" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label for="doc-on-call-exempt" class="block text-sm font-medium text-gray-700 mb-1">"On Call" Exempt Dates</label>
+                            <input type="text" id="doc-on-call-exempt" placeholder="e.g., 1, 10, 25" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+                        <button type="submit" class="w-full bg-blue-600 text-white font-medium py-2 px-4 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 flex items-center justify-center gap-2">
+                            <i data-lucide="user-plus" class="w-4 h-4"></i>
+                            Add Doctor
+                        </button>
+                    </form>
+                </section>
+
+
+                <!-- Section 3: Doctor List -->
+                <section class="mb-6">
+                    <h3 class="text-lg font-medium text-blue-600 mb-3">3. Doctor List</h3>
+                    <div class="max-h-60 overflow-y-auto pr-2 border border-gray-200 rounded-lg">
+                        <table class="w-full text-sm text-left text-gray-700">
+                            <thead class="text-xs text-gray-500 uppercase bg-gray-50 sticky top-0">
+                                <tr>
+                                    <th scope="col" class="px-4 py-2">Name</th>
+                                    <th scope="col" class="px-4 py-2">Days Off</th>
+                                    <th scope="col" class="px-4 py-2">Course Dates</th>
+                                    <th scope="col" class="px-4 py-2">On Call Exempt</th>
+                                    <th scope="col" class="px-4 py-2 text-right">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="doctor-list-tbody">
+                                <!-- Doctors will be added here by JS -->
+                                <tr id="no-doctors-row">
+                                    <td colspan="5" class="px-4 py-3 text-center text-gray-500">No doctors added yet.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+
+                <!-- Section 4: Generate Roster -->
+                <section>
+                    <button id="generate-roster" class="w-full bg-green-600 text-white font-bold py-3 px-4 rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 flex items-center justify-center gap-2 text-lg">
+                        <i data-lucide="calendar-days" class="w-5 h-5"></i>
+                        <span>Generate 30-Day Roster</span> <!-- Span added to target text -->
+                    </button>
+                    <div id="message-area" class="mt-3 text-center text-sm font-medium"></div>
+                </section>
+            </aside>
+
+
+            <!-- Right Column: Roster Display -->
+            <main class="lg:w-2/3">
+                <div class="bg-white p-6 rounded-lg shadow-lg">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-2xl font-semibold text-gray-700">Monthly Roster</h2>
+                        <button class="print-button bg-gray-200 text-gray-700 font-medium py-2 px-4 rounded-md hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400 flex items-center justify-center gap-2">
+                            <i data-lucide="printer" class="w-4 h-4"></i>
+                            Print / Save PDF
+                        </button>
+                    </div>
+                    <div id="roster-container" class="roster-container overflow-x-auto border border-gray-200 rounded-lg">
+                        <table id="roster-table" class="min-w-full divide-y divide-gray-200">
+                            <!-- Roster will be generated here by JS -->
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sticky left-0 bg-gray-50 z-10">Shift</th>
+                                    <!-- Day headers will be injected here -->
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <!-- Roster body will be injected here -->
+                                <tr>
+                                    <td colspan="31" class="p-6 text-center text-gray-500">
+                                        Please add doctors and click "Generate Roster" to see the schedule.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+
+                <!-- NEW SECTION: Roster Summary -->
+                <div class="roster-summary-section bg-white p-6 rounded-lg shadow-lg mt-8">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-2xl font-semibold text-gray-700">Roster Summary</h2>
+                        <button class="print-button bg-gray-200 text-gray-700 font-medium py-2 px-4 rounded-md hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400 flex items-center justify-center gap-2">
+                            <i data-lucide="printer" class="w-4 h-4"></i>
+                            Print / Save PDF
+                        </button>
+                    </div>
+                    <div id="stats-container" class="overflow-x-auto border border-gray-200 rounded-lg">
+                        <table id="stats-table" class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Doctor</th>
+                                    <th scope="col" class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Total Calls</th>
+                                    <th scope="col" class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Weekdays</th>
+                                    <th scope="col" class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Weekends</th>
+                                    <th scope="col" class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Holidays</th>
+                                </tr>
+                            </thead>
+                            <tbody id="stats-tbody" class="bg-white divide-y divide-gray-200">
+                                <tr>
+                                    <td colspan="5" class="p-6 text-center text-gray-500">
+                                        Generate a roster to see the summary.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+
+    <!-- Lucide icons replacement -->
+    <script>
+        // This script block is intentionally left blank.
+        // The call is moved into the main script to ensure DOM readiness
+        // and that the lucide script has loaded.
+    </script>
+
+
+    <!-- Main Application JavaScript -->
+    <script>
+        window.addEventListener('load', () => {
+            // --- INITIAL ICON RENDER ---
+            // Moved from outside to ensure 'lucide' is defined after script load
+            try {
+                lucide.createIcons();
+            } catch (e) {
+                console.error('Lucide icon initialization failed:', e);
+            }
+
+
+            // --- STATE ---
+            let doctors = [];
+            let doctorIdCounter = 0;
+            const MASTER_DOCTOR_LIST = [
+                "Amani",
+                "Amir",
+                "Ang",
+                "Fatin",
+                "Goh",
+                "Ida",
+                "Affiq AB",
+                "Afiq",
+                "Adilah",
+                "Farah",
+                "Ong",
+                "Sabrina"
+            ];
+            // SHIFTS constant is removed, as it's now dynamic
+
+
+            // --- UI ELEMENTS ---
+            const addDoctorForm = document.getElementById('add-doctor-form');
+            const docNameSelect = document.getElementById('doc-name-select'); // CHANGED
+            const docDaysOffInput = document.getElementById('doc-days-off');
+            const docCourseDatesInput = document.getElementById('doc-course-dates'); // ADDED
+            const docOnCallExemptInput = document.getElementById('doc-on-call-exempt'); // CHANGED
+            const doctorListTbody = document.getElementById('doctor-list-tbody');
+            const noDoctorsRow = document.getElementById('no-doctors-row');
+            const generateButton = document.getElementById('generate-roster');
+            const messageArea = document.getElementById('message-area');
+            const rosterTable = document.getElementById('roster-table');
+            const startDaySelect = document.getElementById('start-day');
+            const totalDaysInput = document.getElementById('total-days');
+            const numDoctorsPerDayInput = document.getElementById('num-doctors-per-day');
+            const publicHolidaysInput = document.getElementById('public-holidays');
+            const generateButtonText = document.querySelector('#generate-roster span');
+            const mainContent = document.querySelector('main'); // Added for print button
+
+
+            // --- EVENT LISTENERS ---
+            addDoctorForm.addEventListener('submit', handleAddDoctor);
+            generateButton.addEventListener('click', handleGenerateRoster);
+            doctorListTbody.addEventListener('click', handleDeleteDoctor);
+            totalDaysInput.addEventListener('input', updateGenerateButtonText);
+           
+            // Print button listener
+            mainContent.addEventListener('click', (e) => {
+                // Use closest to check if the click was on the button or an icon inside it
+                if (e.target.closest('.print-button')) {
+                    window.print();
+                }
+            });
+
+
+            // --- FUNCTIONS ---
+
+
+            /**
+             * Populates the doctor dropdown from the master list
+             */
+            function populateDoctorDropdown() {
+                docNameSelect.innerHTML = '<option value="" disabled selected>Select a doctor</option>';
+                MASTER_DOCTOR_LIST.sort().forEach(name => {
+                    const option = document.createElement('option');
+                    option.value = name;
+                    option.textContent = name;
+                    docNameSelect.appendChild(option);
+                });
+            }
+
+
+            /**
+             * Updates the text on the "Generate Roster" button
+             */
+            function updateGenerateButtonText() {
+                const days = totalDaysInput.value || 30;
+                generateButtonText.textContent = `Generate ${days}-Day Roster`;
+            }
+
+
+            /**
+             * Handles adding a doctor from the form
+             */
+            function handleAddDoctor(e) {
+                e.preventDefault();
+                const name = docNameSelect.value; // CHANGED
+                if (!name) {
+                    showMessage('Please select a doctor.', 'error'); // CHANGED
+                    return;
+                }
+               
+                // Check if doctor is already in the list
+                if (doctors.some(doc => doc.name === name)) {
+                    showMessage(`Dr. ${name} is already in the roster list.`, 'error');
+                    return;
+                }
+
+
+                const numDays = parseInt(totalDaysInput.value, 10);
+                const onCallExemptDays = docOnCallExemptInput.value.split(',') // CHANGED
+                                 .map(d => parseInt(d.trim(), 10))
+                                 .filter(d => d > 0 && d <= numDays);
+               
+                const courseDates = docCourseDatesInput.value.split(',')
+                                 .map(d => parseInt(d.trim(), 10))
+                                 .filter(d => d > 0 && d <= numDays);
+
+
+                const doctor = {
+                    id: doctorIdCounter++,
+                    name: name,
+                    daysOff: docDaysOffInput.value.split(',')
+                                 .map(d => parseInt(d.trim(), 10))
+                                 .filter(d => d > 0 && d <= numDays),
+                    courseDates: courseDates,
+                    onCallExemptDays: onCallExemptDays // CHANGED
+                };
+
+
+                doctors.push(doctor);
+                renderDoctorList();
+                showMessage(`Dr. ${name} added.`, 'success');
+                addDoctorForm.reset();
+                docNameSelect.selectedIndex = 0; // Reset dropdown
+            }
+           
+            /**
+             * Renders the list of added doctors in the UI
+             */
+            function renderDoctorList() {
+                if (doctors.length === 0) {
+                    noDoctorsRow.style.display = 'table-row';
+                    doctorListTbody.innerHTML = '';
+                    doctorListTbody.appendChild(noDoctorsRow);
+                } else {
+                    noDoctorsRow.style.display = 'none';
+                    doctorListTbody.innerHTML = ''; // Clear only the body
+                    doctors.forEach(doc => {
+                        const tr = document.createElement('tr');
+                        tr.className = 'bg-white border-b hover:bg-gray-50';
+                        tr.innerHTML = `
+                            <td class="px-4 py-3">
+                                <span class="font-medium text-gray-900">${doc.name}</span>
+                            </td>
+                            <td class="px-4 py-3 text-gray-600">
+                                ${doc.daysOff.join(', ') || 'None'}
+                            </td>
+                            <td class="px-4 py-3 text-gray-600">
+                                ${doc.courseDates.join(', ') || 'None'}
+                            </td>
+                            <td class="px-4 py-3 text-gray-600">
+                                ${doc.onCallExemptDays.join(', ') || 'None'}
+                            </td>
+                            <td class="px-4 py-3 text-right">
+                                <button data-id="${doc.id}" class="delete-doctor text-red-500 hover:text-red-700 font-medium">
+                                    <i data-lucide="trash-2" class="w-4 h-4" style="pointer-events: none;"></i>
+                                </button>
+                            </td>
+                        `;
+                        doctorListTbody.appendChild(tr);
+                    });
+                    lucide.createIcons(); // Re-render icons
+                }
+            }
+
+
+            /**
+             * Handles deleting a doctor from the list
+             */
+            function handleDeleteDoctor(e) {
+                if (e.target.classList.contains('delete-doctor')) {
+                    const id = parseInt(e.target.dataset.id, 10);
+                    const docName = doctors.find(d => d.id === id)?.name;
+                    doctors = doctors.filter(doc => doc.id !== id);
+                    renderDoctorList();
+                    showMessage(`Dr. ${docName} removed.`, 'success');
+                }
+            }
+
+
+            /**
+             * Displays a success or error message
+             */
+            function showMessage(message, type = 'success') {
+                messageArea.textContent = message;
+                messageArea.className = type === 'success' ? 'text-green-600' : 'text-red-600';
+                setTimeout(() => {
+                    messageArea.textContent = '';
+                }, 3000);
+            }
+
+
+            /**
+             * Main function to trigger roster generation and rendering
+             */
+            function handleGenerateRoster() {
+                if (doctors.length === 0) {
+                    showMessage('Please add at least one doctor.', 'error');
+                    return;
+                }
+               
+                showMessage('Generating roster...', 'success');
+               
+                const startDayOffset = parseInt(startDaySelect.value, 10);
+                const numDays = parseInt(totalDaysInput.value, 10);
+                const numDoctorsPerShift = parseInt(numDoctorsPerDayInput.value, 10);
+               
+                // Validate numDays
+                if (isNaN(numDays) || numDays < 28 || numDays > 31) {
+                    showMessage('Please enter a valid number of days (28-31).', 'error');
+                    return;
+                }
+               
+                // Validate numDoctorsPerShift
+                if (isNaN(numDoctorsPerShift) || numDoctorsPerShift < 1 || numDoctorsPerShift > 5) {
+                    showMessage('Please enter a valid number of doctors per shift (1-5).', 'error');
+                    return;
+                }
+
+
+                if (doctors.length < numDoctorsPerShift) {
+                    showMessage(`You need at least ${numDoctorsPerShift} doctor(s) to fill the roster.`, 'error');
+                    return;
+                }
+
+
+                const publicHolidays = publicHolidaysInput.value.split(',')
+                                        .map(d => parseInt(d.trim(), 10))
+                                        .filter(d => d > 0 && d <= numDays);
+
+
+                const helpers = {
+                    isWeekend: (day) => {
+                        const dayOfWeek = (day - 1 + startDayOffset) % 7;
+                        return dayOfWeek === 5 || dayOfWeek === 6; // 5 = Saturday, 6 = Sunday
+                    },
+                    isPublicHoliday: (day) => publicHolidays.includes(day)
+                };
+
+
+                // Generate the schedule
+                const { roster, unassignedCount, doctorStats } = generateSchedule(helpers, numDays, numDoctorsPerShift);
+
+
+                // Render the schedule to the table
+                renderRoster(roster, helpers, numDays, numDoctorsPerShift);
+               
+                // Render the stats table
+                renderStatsTable(doctorStats);
+               
+                if (unassignedCount > 0) {
+                    showMessage(`Roster generated with ${unassignedCount} unassigned shift(s).`, 'error');
+                } else {
+                    showMessage('Roster generated successfully!', 'success');
+                }
+            }
+
+
+            /**
+             * The core scheduling logic
+             */
+            function generateSchedule(helpers, numDays, numDoctorsPerShift) {
+                // Roster structure: { 'AM': { 1: [docId1, docId2], 2: [...] }, 'PM': { 1: [...], 2: [...] } }
+                let roster = { 'AM': {}, 'PM': {}, 'OT': {}, 'Passive': {}, 'On Call': {} };
+                let unassignedCount = 0;
+                const ALL_SHIFTS = ['AM', 'PM', 'OT', 'Passive', 'On Call'];
+
+
+                // Stats to track for equitable distribution
+                let doctorStats = {};
+                doctors.forEach(doc => {
+                    doctorStats[doc.id] = {
+                        totalShifts: 0,
+                        weekdayShifts: 0, // ADDED
+                        weekendShifts: 0,
+                        holidayShifts: 0,
+                        lastShiftDay: -2, // Set to -2 to allow being on call on Day 1
+                    };
+                });
+
+
+                for (let day = 1; day <= numDays; day++) {
+                    const isWeekend = helpers.isWeekend(day);
+                    const isHoliday = helpers.isPublicHoliday(day);
+                   
+                    // Determine active shifts for this day
+                    const currentShifts = isWeekend ? ['Passive', 'On Call'] : ['AM', 'PM', 'OT', 'On Call'];
+                    let assignedDocsThisDay = []; // Tracks all docs assigned on this day
+
+
+                    for (const shift of ALL_SHIFTS) {
+                        roster[shift][day] = []; // Initialize day array for this shift
+                       
+                        // Check if this shift is active today
+                        if (currentShifts.includes(shift)) {
+                           
+                            // Determine how many doctors for *this* specific shift
+                            // "Passive" shift is always 1 doctor, regardless of settings.
+                            let doctorsForThisShift = (shift === 'Passive') ? 1 : numDoctorsPerShift;
+
+
+                            for (let callSlot = 0; callSlot < doctorsForThisShift; callSlot++) {
+                                // Find the best doctor for this shift
+                                // Pass assignedDocsThisDay to prevent one doc from working multiple shifts a day
+                                const assignedDoctor = findBestDoctor(shift, day, isWeekend, isHoliday, doctorStats, assignedDocsThisDay, numDays);
+   
+                                if (assignedDoctor) {
+                                    const docId = assignedDoctor.id;
+                                    roster[shift][day].push(docId);
+                                    assignedDocsThisDay.push(docId); // Add to day-tracker
+
+
+                                    // Update stats
+                                    // Only "On Call" and "Passive" shifts count towards the summary statistics
+                                    if (shift === 'On Call' || shift === 'Passive') {
+                                        doctorStats[docId].totalShifts++;
+                                        if (isHoliday) {
+                                            doctorStats[docId].holidayShifts++; // Priority 1: Holiday
+                                        } else if (isWeekend) {
+                                            doctorStats[docId].weekendShifts++; // Priority 2: Weekend (non-holiday)
+                                        } else {
+                                            doctorStats[docId].weekdayShifts++; // Priority 3: Weekday (non-holiday)
+                                        }
+                                    }
+                                } else {
+                                    roster[shift][day].push(null); // Unassigned
+                                    unassignedCount++;
+                                }
+                            }
+                        }
+                        // If shift is not in currentShifts, roster[shift][day] remains [], which is correct
+                    }
+                   
+                    // After all shifts for the day are filled, update last shift day
+                    // ONLY for doctors who worked the "On Call" shift.
+                    const onCallDocs = roster['On Call'][day] || [];
+                    onCallDocs.forEach(docId => {
+                        // Make sure it's not an unassigned slot (null)
+                        if (docId !== null) {
+                            doctorStats[docId].lastShiftDay = day;
+                        }
+                    });
+                }
+                return { roster, unassignedCount, doctorStats };
+            }
+
+
+            /**
+             * Finds the most suitable doctor for a given shift
+             */
+            function findBestDoctor(shift, day, isWeekend, isHoliday, stats, assignedDocsThisDay, numDays) {
+                let availableDoctors = doctors.filter(doc => {
+                    // NEW: Combine Days Off and Course Dates
+                    const unavailableDays = [...doc.daysOff, ...doc.courseDates];
+
+
+                    // 1. Check unavailable days for call day (Day X)
+                    if (unavailableDays.includes(day)) {
+                        return false;
+                    }
+                   
+                    // 2. Check unavailable days for post-call day (Day X+1)
+                    // Only check if day+1 is still within the month
+                    // AND only if this is an "On Call" shift
+                    if (shift === 'On Call' && day < numDays && unavailableDays.includes(day + 1)) {
+                        return false;
+                    }
+ 
+                    // 3. Check if already assigned to *any shift* this day
+                    if (assignedDocsThisDay.includes(doc.id)) {
+                        return false;
+                    }
+
+
+                    // 4. NEW: Check "On Call" exemption for this specific day
+                    if (shift === 'On Call' && doc.onCallExemptDays.includes(day)) {
+                        return false;
+                    }
+ 
+                    // 5. Check rest period. Were they on call yesterday?
+                    // If lastShiftDay was day-1, they are post-call today and cannot work.
+                    const lastShiftDay = stats[doc.id].lastShiftDay;
+                    if (lastShiftDay === day - 1) {
+                         return false;
+                    }
+                   
+                    return true;
+                });
+
+
+                if (availableDoctors.length === 0) {
+                    return null;
+                }
+
+
+                // Sort available doctors to find the "best" one
+                availableDoctors.sort((docA, docB) => {
+                    const statsA = stats[docA.id];
+                    const statsB = stats[docB.id];
+
+
+                    // Priority 1: Fewest weekend shifts (if it's a weekend)
+                    if (isWeekend) {
+                        if (statsA.weekendShifts !== statsB.weekendShifts) {
+                            return statsA.weekendShifts - statsB.weekendShifts;
+                        }
+                    }
+                   
+                    // Priority 2: Fewest holiday shifts (if it's a holiday)
+                    if (isHoliday) {
+                        if (statsA.holidayShifts !== statsB.holidayShifts) {
+                            return statsA.holidayShifts - statsB.holidayShifts;
+                        }
+                    }
+                   
+                    // Priority 3: Fewest total shifts
+                    if (statsA.totalShifts !== statsB.totalShifts) {
+                        return statsA.totalShifts - statsB.totalShifts;
+                    }
+                   
+                    // Priority 5: Randomize to break ties
+                    return Math.random() - 0.5;
+                });
+
+
+                return availableDoctors[0];
+            }
+
+
+
+
+            /**
+             * Renders the summary statistics table
+             */
+            function renderStatsTable(doctorStats) {
+                const statsTbody = document.getElementById('stats-tbody');
+                statsTbody.innerHTML = ''; // Clear previous stats
+
+
+                if (doctors.length === 0) {
+                    statsTbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-gray-500">Generate a roster to see the summary.</td></tr>`;
+                    return;
+                }
+
+
+                doctors.forEach(doc => {
+                    const stats = doctorStats[doc.id] || { totalShifts: 0, weekdayShifts: 0, weekendShifts: 0, holidayShifts: 0 };
+                    const tr = document.createElement('tr');
+                    tr.className = 'bg-white border-b hover:bg-gray-50';
+                   
+                    tr.innerHTML = `
+                        <td class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap">${doc.name}</td>
+                        <td class="px-4 py-3 text-center text-gray-600 font-bold">${stats.totalShifts}</td>
+                        <td class="px-4 py-3 text-center text-gray-600">${stats.weekdayShifts}</td>
+                        <td class="px-4 py-3 text-center text-gray-600">${stats.weekendShifts}</td>
+                        <td class="px-4 py-3 text-center text-gray-600">${stats.holidayShifts}</td>
+                    `;
+                    statsTbody.appendChild(tr);
+                });
+            }
+
+
+            /**
+             * Renders the generated roster into the HTML table
+             */
+            function renderRoster(roster, helpers, numDays, numDoctorsPerShift) {
+                const thead = rosterTable.querySelector('thead tr');
+                const tbody = rosterTable.querySelector('tbody');
+               
+                // --- Day names array ---
+                const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+                const startDayOffset = parseInt(startDaySelect.value, 10);
+
+
+                // --- Clear previous roster ---
+                thead.innerHTML = '<th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sticky left-0 bg-gray-50 z-10 border-r">Shift</th>';
+                tbody.innerHTML = '';
+               
+                // --- Create Headers (Columns: Day 1, Day 2...) ---
+                for (let day = 1; day <= numDays; day++) {
+                    const th = document.createElement('th');
+                    const dayOfWeekIndex = (day - 1 + startDayOffset) % 7;
+                    const dayName = dayNames[dayOfWeekIndex];
+                   
+                    th.className = 'px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider';
+                    th.innerHTML = `<span class="block">${dayName}</span><span class="block font-normal text-lg">${day}</span>`;
+                   
+                    if (helpers.isPublicHoliday(day)) {
+                        th.classList.add('holiday-header');
+                    } else if (helpers.isWeekend(day)) {
+                        th.classList.add('weekend-header');
+                    }
+                    thead.appendChild(th);
+                }
+ 
+                 // --- Create Body Rows (One per shift type) ---
+                 const ALL_SHIFTS = ['AM', 'PM', 'OT', 'Passive', 'On Call'];
+                 
+                for (const shift of ALL_SHIFTS) {
+                    const tr = document.createElement('tr');
+                   
+                    // --- Shift header (sticky row header) ---
+                    const th = document.createElement('th');
+                    th.className = 'px-3 py-3 text-left text-sm font-medium text-gray-700 sticky left-0 bg-white z-10 border-r';
+                    th.textContent = shift;
+                   
+                    // Style the day header
+                    if (shift === 'Passive') {
+                        th.classList.add('weekend-header');
+                    } else if (shift !== 'OT') {
+                         // AM/PM are weekday
+                    } else {
+                        // OT
+                    }
+                    tr.appendChild(th);
+
+
+                    // Add assignments for this day
+                    for (let day = 1; day <= numDays; day++) {
+                        const td = document.createElement('td');
+                        td.className = 'px-3 py-3 whitespace-nowrap text-sm text-center align-top';
+                       
+                        const isWeekend = helpers.isWeekend(day);
+                        const isHoliday = helpers.isPublicHoliday(day);
+                       
+                        const docIds = roster[shift][day]; // This is an array [docId1, docId2, ...]
+                       
+                        if (docIds && docIds.length > 0) {
+                            // Shift is active and has doctors (or unassigned slots)
+                            td.innerHTML = docIds.map(docId => {
+                                if (docId !== null) {
+                                    const doctor = doctors.find(d => d.id === docId);
+                                    return doctor ? doctor.name.split(' ').pop() : 'Error'; // Show last name
+                                } else {
+                                    return '<span class="unassigned">---</span>';
+                                }
+                            }).join('<br>'); // Use <br> for multiple doctors
+                        } else {
+                            // Shift is not active this day (e.g., AM on weekend)
+                            td.textContent = '';
+                            td.classList.add('bg-gray-100'); // Gray out inactive
+                        }
+                           
+                        // Highlight weekends/holidays in the body cells too
+                        if (isHoliday) {
+                            td.classList.add('bg-blue-50');
+                        } else if (isWeekend) {
+                            td.classList.add('bg-gray-50');
+                        }
+
+
+                        tr.appendChild(td);
+                    }
+                    tbody.appendChild(tr);
+                }
+            }
+
+
+            // --- Initial Render ---
+            populateDoctorDropdown(); // ADDED
+            updateGenerateButtonText(); // Set initial button text on load
+            renderDoctorList();
+
+
+        });
+    </script>
+</body>
+</html>
+
